@@ -14,10 +14,10 @@ import {
   BrowserRouter,
   Link,
   NavLink,
-  Navigate,
   Outlet,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from 'react-router-dom';
 import {
@@ -59,6 +59,7 @@ import {
   Plus,
   Rocket,
   RotateCcw,
+  Settings as SettingsIcon,
   Sparkles,
   Target,
   Trash2,
@@ -155,9 +156,11 @@ interface RoadmapWeek {
 }
 
 interface ProfileState {
+  name: string;
   goal: string;
   level: string;
   hoursPerDay: number;
+  activeSkill: string;
   weeklyActivity: number[];
   skillProgress: { name: string; progress: number }[];
   projects: Project[];
@@ -179,9 +182,11 @@ const defaultProfile: Profile = {
 };
 
 const defaultState: ProfileState = {
+  name: 'Amara Chen',
   goal: 'Become a job-ready Frontend Developer',
   level: 'Beginner',
   hoursPerDay: 2,
+  activeSkill: 'Frontend Web Development',
   weeklyActivity: [45, 80, 30, 95, 60, 20, 70],
   skillProgress: [
     { name: 'React & Component Design', progress: 64 },
@@ -270,6 +275,39 @@ function createDefaultRoadmap(): RoadmapWeek[] {
       ],
     },
   ];
+}
+
+function generateRoadmap(skill: string, weeks: number): RoadmapWeek[] {
+  const phases = [
+    'Foundations',
+    'Core Concepts',
+    'Guided Practice',
+    'Mini Project',
+    'Advanced Topics',
+    'Real-World Project',
+    'Portfolio Polish',
+    'Interview Prep',
+  ];
+  return Array.from({ length: weeks }, (_, i) => {
+    const phase = phases[Math.min(i, phases.length - 1)];
+    const tasks: RoadmapTask[] = [
+      { id: `t${i + 1}-1`, title: `Study ${skill}: ${phase} essentials`, type: 'Learn', done: false },
+      { id: `t${i + 1}-2`, title: `Complete 2 hands-on exercises on ${phase.toLowerCase()}`, type: 'Practice', done: false },
+    ];
+    if ((i + 1) % 3 === 0 || i === weeks - 1) {
+      tasks.push({ id: `t${i + 1}-3`, title: `Project milestone: apply ${phase.toLowerCase()} in a small build`, type: 'Project', done: false });
+    }
+    if (i === weeks - 1) {
+      tasks.push({ id: `t${i + 1}-4`, title: 'Write a short reflection and update your portfolio', type: 'Review', done: false });
+    }
+    return {
+      id: `w${i + 1}`,
+      week: i + 1,
+      title: `${skill}: ${phase}`,
+      goal: `Make measurable progress on ${phase.toLowerCase()} of ${skill}.`,
+      tasks,
+    };
+  });
 }
 
 function useAppData() {
@@ -539,16 +577,18 @@ function LinkButton({
   variant = 'primary',
   size = 'md',
   className = '',
+  onClick,
   children,
 }: {
   to: string;
   variant?: BtnVariant;
   size?: BtnSize;
   className?: string;
+  onClick?: () => void;
   children: ReactNode;
 }) {
   return (
-    <Link to={to} className={`inline-flex items-center justify-center font-medium transition-all duration-200 ${btnVariants[variant]} ${btnSizes[size]} ${className}`}>
+    <Link to={to} onClick={onClick} className={`inline-flex items-center justify-center font-medium transition-all duration-200 ${btnVariants[variant]} ${btnSizes[size]} ${className}`}>
       {children}
     </Link>
   );
@@ -821,6 +861,7 @@ const appNav = [
   { to: '/analyzer', label: 'Skill Analyzer', icon: Sparkles },
   { to: '/roadmap', label: 'Learning Roadmap', icon: Map },
   { to: '/portfolio', label: 'Portfolio Builder', icon: Briefcase },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 
 function AppLayout() {
@@ -1228,7 +1269,7 @@ function Dashboard() {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Welcome back, Amara</h1>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Welcome back, {profileState.name.split(' ')[0] || 'Student'}</h1>
           <p className="text-slate-400 mt-1">Here’s your learning journey at a glance.</p>
         </div>
         <Badge tone="violet" className="self-start sm:self-auto">
@@ -1238,7 +1279,7 @@ function Dashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { icon: Target, label: 'Current Goal', value: 'Frontend Dev' },
+          { icon: Target, label: 'Current Goal', value: profileState.goal },
           { icon: Clock, label: 'Daily Commitment', value: `${profileState.hoursPerDay} hrs/day` },
           { icon: Trophy, label: 'Roadmap Progress', value: `${Math.round(roadmapProgress)}%` },
           { icon: Sparkles, label: 'Projects Built', value: String(profileState.projects.length) },
@@ -1340,7 +1381,11 @@ function Dashboard() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Learning Roadmap" subtitle="Week 4 of 5 in progress" icon={<Map size={18} />} />
+            <CardHeader
+              title="Learning Roadmap"
+              subtitle={`${profileState.activeSkill} — Week ${roadmap.findIndex((w) => w.tasks.some((t) => !t.done)) + 1 || roadmap.length} of ${roadmap.length}`}
+              icon={<Map size={18} />}
+            />
             <div className="p-5 sm:p-6 space-y-4">
               <ProgressBar value={roadmapProgress} showLabel />
               {nextTask ? (
@@ -1431,6 +1476,12 @@ function Analyzer() {
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const { setProfileState } = useAppData();
+
+  const chooseSkill = (skill: string) => {
+    setProfileState((s) => ({ ...s, activeSkill: skill }));
+    navigate('/roadmap', { state: { regenerate: skill } });
+  };
 
   const set = <K extends keyof AnalyzerInput>(key: K, value: AnalyzerInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -1615,6 +1666,12 @@ function Analyzer() {
                     </ol>
                   </div>
                 </div>
+
+                <div className="mt-5 flex justify-end border-t border-white/[0.06] pt-4">
+                  <Button size="sm" onClick={() => chooseSkill(r.name)}>
+                    Start Learning This Skill <ArrowRight size={15} />
+                  </Button>
+                </div>
               </Card>
             ))}
 
@@ -1648,7 +1705,23 @@ const taskTones = {
 } as const;
 
 function Roadmap() {
-  const { roadmap, toggleTask, roadmapProgress, profileState } = useAppData();
+  const { roadmap, setRoadmap, toggleTask, roadmapProgress, profileState, setProfileState } = useAppData();
+  const { showToast } = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const incomingSkill = (location.state as { regenerate?: string } | null)?.regenerate ?? null;
+  const [regenOpen, setRegenOpen] = useState(() => !!incomingSkill);
+  const [regenSkill, setRegenSkill] = useState(incomingSkill ?? profileState.activeSkill);
+  const [regenWeeks, setRegenWeeks] = useState(5);
+
+  const applyRegeneration = () => {
+    const skill = regenSkill.trim() || profileState.activeSkill;
+    setRoadmap(generateRoadmap(skill, regenWeeks));
+    setProfileState((s) => ({ ...s, activeSkill: skill }));
+    setRegenOpen(false);
+    navigate('/roadmap', { replace: true, state: null });
+    showToast('success', `New ${regenWeeks}-week roadmap created for ${skill}`);
+  };
   const totalTasks = roadmap.flatMap((w) => w.tasks).length;
   const doneTasks = roadmap.flatMap((w) => w.tasks).filter((t) => t.done).length;
   const totalWeeks = roadmap.length;
@@ -1660,16 +1733,19 @@ function Roadmap() {
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Learning Roadmap</h1>
           <p className="text-slate-400 mt-1">
-            Skill: <span className="text-slate-200 font-medium">Frontend Web Development</span>
+            Skill: <span className="text-slate-200 font-medium">{profileState.activeSkill}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone="blue">
-            <Calendar size={13} /> 5-week plan
+            <Calendar size={13} /> {totalWeeks}-week plan
           </Badge>
           <Badge tone="violet">
             <Clock size={13} /> {profileState.hoursPerDay} hr/day
           </Badge>
+          <Button variant="secondary" size="sm" onClick={() => setRegenOpen(true)}>
+            <RotateCcw size={15} /> Regenerate Plan
+          </Button>
         </div>
       </div>
 
@@ -1683,7 +1759,7 @@ function Roadmap() {
           { icon: Flag, label: 'Current Week', value: `Week ${currentWeek} of ${totalWeeks}` },
           { icon: ClipboardCheck, label: 'Tasks Completed', value: `${doneTasks} of ${totalTasks}` },
           { icon: Map, label: 'Overall Progress', value: `${Math.round(roadmapProgress)}%` },
-          { icon: FolderKanban, label: 'Project Milestones', value: '3 projects' },
+          { icon: FolderKanban, label: 'Project Milestones', value: `${roadmap.flatMap((w) => w.tasks).filter((t) => t.type === 'Project').length} projects` },
         ].map(({ icon: Icon, label, value }) => (
           <Card key={label} className="p-4 sm:p-5" hover>
             <Icon size={18} className="text-electric-400 mb-3" />
@@ -1771,6 +1847,40 @@ function Roadmap() {
           })}
         </div>
       )}
+
+      <Modal open={regenOpen} onClose={() => setRegenOpen(false)} title="Generate a New Roadmap">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-400 leading-relaxed">
+            This replaces your current plan and resets task progress. Generation is demo-mode for now — a real AI roadmap
+            arrives with the live backend.
+          </p>
+          <Field label="Skill to learn">
+            <TextInput value={regenSkill} onChange={(e) => setRegenSkill(e.target.value)} placeholder="e.g. React" />
+          </Field>
+          <Field label={`Plan length: ${regenWeeks} weeks`}>
+            <input
+              type="range"
+              min={2}
+              max={8}
+              value={regenWeeks}
+              onChange={(e) => setRegenWeeks(Number(e.target.value))}
+              className="w-full accent-[#8B5CF6] cursor-pointer"
+            />
+            <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+              <span>2 weeks</span>
+              <span>8 weeks</span>
+            </div>
+          </Field>
+          <div className="flex justify-end gap-3 pt-1">
+            <Button variant="secondary" onClick={() => setRegenOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={applyRegeneration}>
+              <Sparkles size={15} /> Generate Roadmap
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -2301,6 +2411,109 @@ function buildPortfolioHtml(profile: Profile, projects: Project[]): string {
 }
 
 /* =============================================================
+   Settings
+============================================================= */
+
+function Settings() {
+  const { profileState, setProfileState } = useAppData();
+  const { showToast } = useToast();
+  const [name, setName] = useState(profileState.name);
+  const [goal, setGoal] = useState(profileState.goal);
+  const [level, setLevel] = useState(profileState.level);
+  const [hoursPerDay, setHoursPerDay] = useState(profileState.hoursPerDay);
+
+  const save = () => {
+    setProfileState((s) => ({ ...s, name: name.trim() || s.name, goal: goal.trim() || s.goal, level, hoursPerDay }));
+    showToast('success', 'Settings saved');
+  };
+
+  const resetAll = () => {
+    localStorage.removeItem('sb:profile-state');
+    localStorage.removeItem('sb:roadmap');
+    localStorage.removeItem('sb:portfolio-profile');
+    showToast('info', 'All data reset to demo defaults — reloading…');
+    setTimeout(() => window.location.reload(), 800);
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in max-w-2xl">
+      <div>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Settings</h1>
+        <p className="text-slate-400 mt-1">Personalize your profile and manage your demo data.</p>
+      </div>
+
+      <Card>
+        <CardHeader title="Your Profile" subtitle="Shown on your dashboard" icon={<User size={18} />} />
+        <div className="p-5 sm:p-6 space-y-5">
+          <Field label="Your name">
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alex Kim" />
+          </Field>
+          <Field label="Current learning goal">
+            <TextInput value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Become a data analyst" />
+          </Field>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Skill level">
+              <Select value={level} onChange={(e) => setLevel(e.target.value)}>
+                <option>Complete beginner</option>
+                <option>Beginner</option>
+                <option>Intermediate</option>
+                <option>Advanced</option>
+              </Select>
+            </Field>
+            <Field label={`Daily study time: ${hoursPerDay} hour${hoursPerDay > 1 ? 's' : ''}`}>
+              <input
+                type="range"
+                min={1}
+                max={6}
+                value={hoursPerDay}
+                onChange={(e) => setHoursPerDay(Number(e.target.value))}
+                className="w-full accent-[#8B5CF6] cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-slate-500 mt-1">
+                <span>1h</span>
+                <span>6h</span>
+              </div>
+            </Field>
+          </div>
+          <Button onClick={save}>Save Changes</Button>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Demo Data" subtitle="Everything is stored in this browser only" icon={<Info size={18} />} />
+        <div className="p-5 sm:p-6">
+          <p className="text-sm text-slate-400 leading-relaxed mb-4">
+            Resetting erases your profile edits, roadmap progress and portfolio projects, and restores the original demo
+            data. This cannot be undone.
+          </p>
+          <Button variant="danger" onClick={resetAll}>
+            <Trash2 size={15} /> Reset All Demo Data
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* =============================================================
+   404
+============================================================= */
+
+function NotFound() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center text-center px-4">
+      <p className="font-display text-7xl font-bold bg-gradient-text bg-clip-text text-transparent">404</p>
+      <h1 className="mt-4 font-display text-2xl font-bold text-white">Page not found</h1>
+      <p className="mt-2 text-slate-400 max-w-sm">The page you’re looking for doesn’t exist or has moved.</p>
+      <div className="mt-8 flex gap-3">
+        <LinkButton to="/">Back to Home</LinkButton>
+        <LinkButton to="/dashboard" variant="secondary">Go to Dashboard</LinkButton>
+      </div>
+    </div>
+  );
+}
+
+/* =============================================================
    App & routing
 ============================================================= */
 
@@ -2324,8 +2537,9 @@ export default function App() {
             <Route path="/analyzer" element={<Analyzer />} />
             <Route path="/roadmap" element={<Roadmap />} />
             <Route path="/portfolio" element={<Portfolio />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </ToastProvider>
