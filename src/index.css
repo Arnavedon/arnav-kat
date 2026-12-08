@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-midnight text-slate-200 font-sans antialiased;
+  }
+  ::selection {
+    @apply bg-electric-500/40 text-white;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-text bg-clip-text text-transparent;
+  }
+  .surface {
+    @apply bg-midnight-100 border border-white/[0.06] rounded-2xl;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #080b16;
+}
+::-webkit-scrollbar-thumb {
+  background: #243354;
+  border-radius: 8px;
+  border: 2px solid #080b16;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334466;
+}
